@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schedule Test — Notifications</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    padding: 20px;
+    line-height: 1.6;
+  }
+
+  .container {
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-size: 1.8rem;
+    margin-bottom: 10px;
+    color: #111;
+  }
+
+  .subtitle {
+    color: #666;
+    margin-bottom: 30px;
+    font-size: 0.95rem;
+  }
+
+  .status {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  .status-label {
+    font-size: 0.85rem;
+    color: #999;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+
+  .status-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #333;
+  }
+
+  .status-value.good { color: #4caf50; }
+  .status-value.bad { color: #f44336; }
+
+  .schedule {
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #ddd;
+    margin-bottom: 20px;
+  }
+
+  .schedule-header {
+    background: #f9f9f9;
+    padding: 12px 16px;
+    border-bottom: 1px solid #eee;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #666;
+  }
+
+  .class-item {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .class-item:last-child { border-bottom: none; }
+
+  .class-name {
+    font-weight: 500;
+    color: #222;
+  }
+
+  .class-time {
+    font-size: 0.85rem;
+    color: #999;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  button {
+    flex: 1;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: #2196f3;
+    color: white;
+  }
+
+  .btn-primary:hover { background: #1976d2; }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .btn-secondary {
+    background: #f0f0f0;
+    color: #333;
+  }
+
+  .btn-secondary:hover { background: #e0e0e0; }
+
+  .log {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 12px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    max-height: 200px;
+    overflow-y: auto;
+    color: #555;
+    line-height: 1.4;
+  }
+
+  .log-entry {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #f5f5f5;
+  }
+
+  .log-entry:last-child { border-bottom: none; margin-bottom: 0; }
+
+  .log-time {
+    color: #999;
+    font-size: 0.75rem;
+  }
+
+  .note {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 6px;
+    padding: 12px;
+    margin-top: 20px;
+    font-size: 0.9rem;
+    color: #856404;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Schedule Test</h1>
+  <p class="subtitle">Notifications fire every 60 seconds. Check if they work on your managed device.</p>
+
+  <div class="status">
+    <div class="status-label">Notifications Status</div>
+    <div class="status-value" id="notifStatus">Checking…</div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-primary" onclick="sendTestNotification()">Send Test Now</button>
+    <button class="btn-secondary" onclick="clearLog()">Clear Log</button>
+  </div>
+
+  <div class="schedule">
+    <div class="schedule-header">Today's Classes</div>
+    <div id="scheduleList"></div>
+  </div>
+
+  <div style="margin-bottom: 16px;">
+    <div class="status-label">Notification Log</div>
+  </div>
+  <div class="log" id="log"></div>
+
+  <div class="note">
+    <strong>How it works:</strong> Every 60 seconds, this page sends a test notification. If you see the notifications appear, it works on your device. If nothing shows up, notifications might be blocked by the managed settings.
+  </div>
+</div>
+
+<script>
+  const notifStatus = document.getElementById('notifStatus');
+  const log = document.getElementById('log');
+  const scheduleList = document.getElementById('scheduleList');
+
+  // Fake schedule
+  const schedule = [
+    { name: 'Biology', time: '9:00 - 10:00', room: '201' },
+    { name: 'English', time: '10:15 - 11:15', room: '305' },
+    { name: 'Lunch', time: '11:30 - 12:15', room: 'Cafeteria' },
+    { name: 'Math', time: '12:30 - 1:30', room: '102' },
+    { name: 'History', time: '1:45 - 2:45', room: '410' },
+  ];
+
+  // Render fake schedule
+  scheduleList.innerHTML = schedule.map(c => `
+    <div class="class-item">
+      <div>
+        <div class="class-name">${c.name}</div>
+        <div class="class-time">Room ${c.room}</div>
+      </div>
+      <div class="class-time">${c.time}</div>
+    </div>
+  `).join('');
+
+  // Check notification support
+  function checkNotifications() {
+    if (!('Notification' in window)) {
+      notifStatus.textContent = 'Not supported';
+      notifStatus.classList.add('bad');
+      addLog('❌ Notifications API not available');
+      return;
+    }
+
+    if (Notification.permission === 'granted') {
+      notifStatus.textContent = 'Enabled';
+      notifStatus.classList.add('good');
+      addLog('✓ Notifications enabled');
+    } else if (Notification.permission === 'denied') {
+      notifStatus.textContent = 'Blocked';
+      notifStatus.classList.add('bad');
+      addLog('❌ Notifications blocked by browser');
+    } else {
+      notifStatus.textContent = 'Not requested yet';
+      notifStatus.classList.add('bad');
+      addLog('⚠ Click "Send Test Now" to request permission');
+    }
+  }
+
+  function addLog(msg) {
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    const now = new Date();
+    const time = now.toLocaleTimeString();
+    entry.innerHTML = `<div class="log-time">${time}</div><div>${msg}</div>`;
+    log.insertBefore(entry, log.firstChild);
+
+    // Keep only last 20 entries
+    while (log.children.length > 20) {
+      log.removeChild(log.lastChild);
+    }
+  }
+
+  function clearLog() {
+    log.innerHTML = '';
+  }
+
+  function sendTestNotification() {
+    if (!('Notification' in window)) {
+      addLog('❌ Notifications not supported');
+      return;
+    }
+
+    if (Notification.permission === 'granted') {
+      fireNotif();
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(perm => {
+        checkNotifications();
+        if (perm === 'granted') fireNotif();
+      });
+    }
+  }
+
+  function fireNotif() {
+    const messages = [
+      'Test message #1',
+      'Test message #2',
+      'Test notification',
+      'Hey, this is a test',
+      'Notification test firing',
+    ];
+    const msg = messages[Math.floor(Math.random() * messages.length)];
+    
+    try {
+      new Notification('Schedule Test', {
+        body: msg,
+        tag: 'test-notif',
+        requireInteraction: false,
+      });
+      addLog(`✓ Notification sent: "${msg}"`);
+    } catch (e) {
+      addLog(`❌ Failed to send: ${e.message}`);
+    }
+  }
+
+  // Auto-fire every 60 seconds
+  setInterval(() => {
+    if (Notification.permission === 'granted') {
+      fireNotif();
+    }
+  }, 60000);
+
+  // Init
+  checkNotifications();
+  addLog('Page loaded. Notifications will fire every 60 seconds.');
+</script>
+
+</body>
+</html>
